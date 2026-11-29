@@ -1,6 +1,32 @@
-// Clash / Mihomo 覆写脚本 (已移除订阅链接，适合上传至 GitHub)
+// Clash / Mihomo 覆写脚本 (直接处理主配置 proxies 重命名，无敏感订阅信息，可直接上传 GitHub)
 
 function main(config) {
+  // 0. 节点重命名 (直接修改订阅导入后的 config.proxies)
+  const nameRules = [
+    { regex: /s1\.portablesubmarines\.com/i, target: "🇺🇸 美国s1" },
+    { regex: /s2\.portablesubmarines\.com/i, target: "🇺🇸 美国s2" },
+    { regex: /s3\.portablesubmarines\.com/i, target: "🇺🇸 美国s3" },
+    { regex: /s4\.portablesubmarines\.com/i, target: "🇯🇵 日本s4" },
+    { regex: /s5\.portablesubmarines\.com/i, target: "🇳🇱 荷兰s5" },
+    { regex: /s801\.portablesubmarines\.com/i, target: "🇺🇸 美国s801" },
+  ];
+
+  if (Array.isArray(config.proxies)) {
+    config.proxies = config.proxies.map((proxy) => {
+      if (!proxy || typeof proxy.name !== "string") return proxy;
+      const hit = nameRules.find((r) => r.regex.test(proxy.name));
+      return hit ? { ...proxy, name: hit.target, udp: true } : proxy;
+    });
+  }
+
+  // 清理空的 proxy-providers，防止无订阅链接时报错
+  if (config["proxy-providers"] && config["proxy-providers"].JMS && !config["proxy-providers"].JMS.url) {
+    delete config["proxy-providers"].JMS;
+    if (Object.keys(config["proxy-providers"]).length === 0) {
+      delete config["proxy-providers"];
+    }
+  }
+
   // 1. 基础与 GeoX 配置
   config["ipv6"] = false;
   config["unified-delay"] = true;
@@ -11,13 +37,9 @@ function main(config) {
   config["port"] = 7890;
 
   config["geox-url"] = {
-    // 二选一：轻量 207 KB / 全量 15.7 MB
     geoip: "https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geoip-lite.dat",
-    // 二选一：轻量 173 KB / 全量 4.16 MB
     geosite: "https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geosite.dat",
-    // 四选一：轻量 398 KB / 轻量 396 KB / 全量 8.04 MB / 全量 7.28 MB
     mmdb: "https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/country.mmdb",
-    // 轻量 8.65 MB
     asn: "https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/GeoLite2-ASN.mmdb",
   };
 
@@ -88,39 +110,7 @@ function main(config) {
     },
   };
 
-  // 4. 代理提供者 (机场订阅 - 请在使用时填入自己的订阅链接)
-  const nodeParam = {
-    type: "http",
-    interval: 3600,
-    proxy: "DIRECT",
-    "health-check": {
-      enable: true,
-      url: "http://www.apple.com/library/test/success.html",
-      interval: 300,
-      lazy: true,
-    },
-  };
-
-  config["proxy-providers"] = {
-    JMS: {
-      ...nodeParam,
-      url: "", // 已移除订阅链接，使用时填入你的订阅地址
-      "user-agent": "clash.meta.mihomo",
-      override: {
-        udp: true,
-        "proxy-name": [
-          { pattern: ".*s1\\.portablesubmarines\\.com.*", target: " 🇺🇸 美国s1" },
-          { pattern: ".*s2\\.portablesubmarines\\.com.*", target: " 🇺🇸 美国s2" },
-          { pattern: ".*s3\\.portablesubmarines\\.com.*", target: " 🇺🇸 美国s3" },
-          { pattern: ".*s4\\.portablesubmarines\\.com.*", target: " 🇯🇵 日本s4" },
-          { pattern: ".*s5\\.portablesubmarines\\.com.*", target: " 🇳🇱 荷兰s5" },
-          { pattern: ".*s801\\.portablesubmarines\\.com.*", target: " 🇺🇸 美国s801" },
-        ],
-      },
-    },
-  };
-
-  // 5. 策略组模板与代理组
+  // 4. 策略组模板与代理组
   const selectBase = {
     type: "select",
     "include-all": true,
@@ -138,13 +128,13 @@ function main(config) {
     hidden: true,
   };
 
-  const fDirectProxies = ["DIRECT", " 🇳🇱 荷兰s5", " 🇺🇸 美国s2", " 🇺🇸 美国s3", " 🇺🇸 美国s1", " 🇯🇵 日本s4", " 🇺🇸 美国s801"];
-  const asProxies = ["🇺🇳 亚太秩序优先", " 🇳🇱 荷兰s5", " 🇺🇸 美国s2", " 🇺🇸 美国s3", " 🇺🇸 美国s1", " 🇯🇵 日本s4", " 🇺🇸 美国s801"];
-  const asManualProxies = ["🇺🇳 亚太手动选择", " 🇳🇱 荷兰s5", " 🇺🇸 美国s2", " 🇺🇸 美国s3", " 🇺🇸 美国s1", " 🇯🇵 日本s4", " 🇺🇸 美国s801"];
-  const usProxies = ["🇺🇸 美区秩序优先", " 🇺🇸 美国s2", " 🇺🇸 美国s3", " 🇺🇸 美国s1", " 🇺🇸 美国s801"];
-  const usManualProxies = ["🇺🇸 美区手动选择", " 🇺🇸 美国s2", " 🇺🇸 美国s3", " 🇺🇸 美国s1", " 🇺🇸 美国s801"];
-  const aiProxies = ["⚛️ AI秩序优先", " 🇺🇸 美国s3", " 🇺🇸 美国s1"];
-  const aiManualProxies = ["⚛️ AI手动选择", " 🇺🇸 美国s3", " 🇺🇸 美国s1"];
+  const fDirectProxies = ["DIRECT", "🇳🇱 荷兰s5", "🇺🇸 美国s2", "🇺🇸 美国s3", "🇺🇸 美国s1", "🇯🇵 日本s4", "🇺🇸 美国s801"];
+  const asProxies = ["🇺🇳 亚太秩序优先", "🇳🇱 荷兰s5", "🇺🇸 美国s2", "🇺🇸 美国s3", "🇺🇸 美国s1", "🇯🇵 日本s4", "🇺🇸 美国s801"];
+  const asManualProxies = ["🇺🇳 亚太手动选择", "🇳🇱 荷兰s5", "🇺🇸 美国s2", "🇺🇸 美国s3", "🇺🇸 美国s1", "🇯🇵 日本s4", "🇺🇸 美国s801"];
+  const usProxies = ["🇺🇸 美区秩序优先", "🇺🇸 美国s2", "🇺🇸 美国s3", "🇺🇸 美国s1", "🇺🇸 美国s801"];
+  const usManualProxies = ["🇺🇸 美区手动选择", "🇺🇸 美国s2", "🇺🇸 美国s3", "🇺🇸 美国s1", "🇺🇸 美国s801"];
+  const aiProxies = ["⚛️ AI秩序优先", "🇺🇸 美国s3", "🇺🇸 美国s1"];
+  const aiManualProxies = ["⚛️ AI手动选择", "🇺🇸 美国s3", "🇺🇸 美国s1"];
 
   const makeSelectGroup = (name, proxies, icon) => {
     const group = {
@@ -167,19 +157,19 @@ function main(config) {
       ...fallBackBase,
       name: "🇺🇳 亚太秩序优先",
       hidden: true,
-      proxies: [" 🇳🇱 荷兰s5", " 🇺🇸 美国s2", " 🇺🇸 美国s3", " 🇺🇸 美国s1", " 🇯🇵 日本s4", " 🇺🇸 美国s801"],
+      proxies: ["🇳🇱 荷兰s5", "🇺🇸 美国s2", "🇺🇸 美国s3", "🇺🇸 美国s1", "🇯🇵 日本s4", "🇺🇸 美国s801"],
     },
     {
       ...fallBackBase,
       name: "🇺🇸 美区秩序优先",
       hidden: true,
-      proxies: [" 🇺🇸 美国s2", " 🇺🇸 美国s3", " 🇺🇸 美国s1", " 🇺🇸 美国s801"],
+      proxies: ["🇺🇸 美国s2", "🇺🇸 美国s3", "🇺🇸 美国s1", "🇺🇸 美国s801"],
     },
     {
       ...fallBackBase,
       name: "⚛️ AI秩序优先",
       hidden: true,
-      proxies: [" 🇺🇸 美国s3", " 🇺🇸 美国s1"],
+      proxies: ["🇺🇸 美国s3", "🇺🇸 美国s1"],
     },
 
     // WeChat & 工具 & 漏网之鱼
@@ -236,15 +226,15 @@ function main(config) {
     makeSelectGroup("国内网站", fDirectProxies, "https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/China.png"),
 
     // 节点分组策略 (国家/地区过滤)
-    { ...selectBase, name: " 🇺🇸 美国s1", hidden: true, filter: "(?i)s1" },
-    { ...selectBase, name: " 🇺🇸 美国s2", hidden: true, filter: "(?i)s2" },
-    { ...selectBase, name: " 🇺🇸 美国s3", hidden: true, filter: "(?i)s3" },
-    { ...selectBase, name: " 🇯🇵 日本s4", hidden: true, filter: "(?i)s4" },
-    { ...selectBase, name: " 🇳🇱 荷兰s5", hidden: true, filter: "(?i)s5" },
-    { ...selectBase, name: " 🇺🇸 美国s801", hidden: true, filter: "(?i)s801" },
+    { ...selectBase, name: "🇺🇸 美国s1", hidden: true, filter: "(?i)s1" },
+    { ...selectBase, name: "🇺🇸 美国s2", hidden: true, filter: "(?i)s2" },
+    { ...selectBase, name: "🇺🇸 美国s3", hidden: true, filter: "(?i)s3" },
+    { ...selectBase, name: "🇯🇵 日本s4", hidden: true, filter: "(?i)s4" },
+    { ...selectBase, name: "🇳🇱 荷兰s5", hidden: true, filter: "(?i)s5" },
+    { ...selectBase, name: "🇺🇸 美国s801", hidden: true, filter: "(?i)s801" },
   ];
 
-  // 6. 规则集模块 (rule-providers)
+  // 5. 规则集模块 (rule-providers)
   const ipProvider = (url) => ({
     type: "http",
     interval: 86400,
@@ -262,29 +252,18 @@ function main(config) {
   });
 
   config["rule-providers"] = {
-    // 域名规则集
     private: domainProvider("https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/private.mrs"),
-
-    // 微信直连
     wechat: domainProvider("https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/master/Clash/mrs/Wechat_domain.mrs"),
     wechat_ip: ipProvider("https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/master/Clash/mrs/Wechat_ip.mrs"),
-
-    // PT/BT规则集
     "category-pt": domainProvider("https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/category-pt.mrs"),
     tracker: domainProvider("https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/tracker.mrs"),
-
-    // AI域名规则集
     gemini: domainProvider("https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/google-gemini.mrs"),
     openai: domainProvider("https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/openai.mrs"),
     "category-ai-!cn": domainProvider("https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/category-ai-!cn.mrs"),
-
-    // 国内域名规则集
     cn: domainProvider("https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/cn.mrs"),
     bilibili: domainProvider("https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/bilibili.mrs"),
     "apple@cn": domainProvider("https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/apple@cn.mrs"),
     "microsoft@cn": domainProvider("https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/microsoft@cn.mrs"),
-
-    // 国外域名规则集
     google: domainProvider("https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/google.mrs"),
     youtube: domainProvider("https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/youtube.mrs"),
     "category-media": domainProvider("https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/category-media.mrs"),
@@ -293,20 +272,14 @@ function main(config) {
     "cloudflare@cn": domainProvider("https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/cloudflare@cn.mrs"),
     apple: domainProvider("https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/apple.mrs"),
     microsoft: domainProvider("https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/microsoft.mrs"),
-
-    // External 域名规则集
     gfw: domainProvider("https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/gfw.mrs"),
     "geolocation-!cn": domainProvider("https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/geolocation-!cn.mrs"),
-
-    // 社交规则集
     whatsapp: domainProvider("https://github.com/MetaCubeX/meta-rules-dat/raw/refs/heads/meta/geo/geosite/whatsapp.mrs"),
     telegram: domainProvider("https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/telegram.mrs"),
     twitter: domainProvider("https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/twitter.mrs"),
     instagram: domainProvider("https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/instagram.mrs"),
     facebook: domainProvider("https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/facebook.mrs"),
     "media-!cn": domainProvider("https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/category-social-media-!cn.mrs"),
-
-    // 音视频
     spotify: domainProvider("https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/spotify.mrs"),
     netflix: domainProvider("https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/netflix.mrs"),
     tiktok: domainProvider("https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/tiktok.mrs"),
@@ -314,27 +287,19 @@ function main(config) {
     hbo: domainProvider("https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/hbo.mrs"),
     emby: domainProvider("https://github.com/666OS/rules/raw/release/mihomo/domain/Emby.mrs"),
     disney: domainProvider("https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/disney.mrs"),
-
-    // 港台媒体
     viu: domainProvider("https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/viu.mrs"),
     mytvsuper: domainProvider("https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/mytvsuper.mrs"),
     tvb: domainProvider("https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/tvb.mrs"),
     kktv: domainProvider("https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/kktv.mrs"),
     litv: domainProvider("https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/litv.mrs"),
     "bilibili%40!cn": domainProvider("https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/refs/heads/meta/geo/geosite/bilibili%40!cn.mrs"),
-
-    // 测速服务
     speedtest: domainProvider("https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/speedtest.mrs"),
-
-    // 游戏服务
     xbox: domainProvider("https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/xbox.mrs"),
     "steam@cn": domainProvider("https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/steam@cn.mrs"),
     steam: domainProvider("https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/steam.mrs"),
     "nintendo@cn": domainProvider("https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/nintendo@cn.mrs"),
     nintendo: domainProvider("https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/nintendo.mrs"),
     playstation: domainProvider("https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/playstation.mrs"),
-
-    // IP 规则集 (GeoIP / 内网 / 企业)
     cn_ip: ipProvider("https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geoip/cn.mrs"),
     private_ip: ipProvider("https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo-lite/geoip/private.mrs"),
     google_ip: ipProvider("https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo-lite/geoip/google.mrs"),
@@ -345,13 +310,11 @@ function main(config) {
     cloudflare_ip: ipProvider("https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo-lite/geoip/cloudflare.mrs"),
     apple_ip: ipProvider("https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo-lite/geoip/apple.mrs"),
     emby_ip: ipProvider("https://github.com/666OS/rules/raw/release/mihomo/ip/Emby.mrs"),
-
-    // 广告规则集
     "category-ads-all": domainProvider("https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/category-ads-all.mrs"),
     ad_ip: ipProvider("https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geoip/ad.mrs"),
   };
 
-  // 7. 分流匹配规则 (rules)
+  // 6. 分流匹配规则 (rules)
   config["rules"] = [
     // 自定规则
     "DOMAIN-SUFFIX,ro.hongkakeji.com,DIRECT",
